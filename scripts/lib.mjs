@@ -173,6 +173,20 @@ export const LOGO_HOLES = [
   [275.354, 192.863],
 ];
 
+// Still noise, as on abfin.co: light specks for a dark sheet, dark specks for a light one.
+// A 128 px tile drawn at 64, so it is sharp on a retina screen. It is embedded in each
+// sheet, because an SVG shown as an image cannot load another file.
+const GRAIN = Object.fromEntries(
+  [["dark", "grain-light.png"], ["light", "grain-dark.png"]].map(([theme, file]) => [
+    theme,
+    fs.readFileSync(path.join(ROOT, "scripts/brand", file)).toString("base64"),
+  ]),
+);
+
+/** The sheet's own surface: the background color with the grain on it. Use it to paint over something. */
+export const surface = (x, y, w, h) =>
+  `<rect class="bg" x="${x}" y="${y}" width="${w}" height="${h}"/><rect fill="url(#gn)" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+
 /** Wrap a drawing in an <svg> with the theme's classes and a hairline frame. */
 export function sheet({ w, h, theme, title, body, css = "", defs = "" }) {
   const t = THEMES[theme];
@@ -189,8 +203,10 @@ export function sheet({ w, h, theme, title, body, css = "", defs = "" }) {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(title)}">` +
     `<title>${esc(title)}</title>` +
     `<style>${base}${css}${still}</style>` +
-    `<defs>${glyphs}${defs}</defs>` +
-    `<rect class="bg" width="${w}" height="${h}"/>` +
+    `<defs>${glyphs}${defs}` +
+    `<pattern id="gn" width="64" height="64" patternUnits="userSpaceOnUse">` +
+    `<image href="data:image/png;base64,${GRAIN[theme]}" width="64" height="64"/></pattern></defs>` +
+    surface(0, 0, w, h) +
     body +
     `<rect class="ln" x=".5" y=".5" width="${w - 1}" height="${h - 1}"/>` +
     `</svg>\n`
