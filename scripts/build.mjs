@@ -72,6 +72,19 @@ const WORKS = [
   },
 ];
 
+// Organizations named on abfin.co, on its work and experience pages, plus Ultimate Knowledge, added by hand.
+const PARTNERS = [
+  "U.S. AIR FORCE",
+  "UNION",
+  "ACCELINT",
+  "CLOUDBEES",
+  "NAVI AI",
+  "ULTIMATE KNOWLEDGE",
+  "COFENSE",
+  "NOAA",
+  "COLOSSAL BIOSCIENCES",
+];
+
 const LINKS = [
   { name: "site", label: "ABFIN.CO", href: SITE, alt: "abfin.co, the portfolio" },
   { name: "linkedin", label: "LINKEDIN", href: "https://www.linkedin.com/in/acustable/", alt: "LinkedIn" },
@@ -132,12 +145,13 @@ function masthead(m) {
     .map((word, i) => glyphPaths(F.head, word, { x: pad, y: top + cap + i * leading, size: hs, tracking }).paths.join(""))
     .join("");
   const blockH = cap + (rows.length - 1) * leading;
-  const rim = m ? 0.9 : 1.3;
+  // A quiet outline: enough to hold the words together, not enough to compete with the land.
+  const rim = m ? 0.5 : 0.7;
 
   // On load the outline draws itself, letter by letter, and then the land rises inside it.
   const letters = rows.flatMap((word, i) => glyphPaths(F.head, word, { x: pad, y: top + cap + i * leading, size: hs, tracking }).paths);
   css +=
-    `.rm{fill:none;stroke:#fff;stroke-opacity:.8;stroke-width:${rim * 2};stroke-dasharray:1;animation:dr 1s cubic-bezier(.65,0,.35,1) both}` +
+    `.rm{fill:none;stroke:#fff;stroke-opacity:.3;stroke-width:${rim * 2};stroke-dasharray:1;animation:dr 1s cubic-bezier(.65,0,.35,1) both}` +
     `@keyframes dr{from{stroke-dashoffset:1}}` +
     `.gr{animation:sh .5s ease .7s both}@keyframes sh{from{opacity:0}}`;
   body += letters.map((d, i) => `<path class="rm" pathLength="1" style="animation-delay:${i * 45}ms" d="${d}"/>`).join("");
@@ -148,10 +162,16 @@ function masthead(m) {
     w: W,
     h: Math.ceil(blockH) + 2,
     across: 233,
-    inView: 12,
-    weight: m ? 1 : 1.5,
-    // Dimmer than the outline, so the letters read first.
-    light: 0.28,
+    // Ridgelines packed close, as on abfin.co: tight where they come in at the top and opening out below.
+    // About half a minute from the top of the title to the bottom.
+    lines: m ? 50 : 72,
+    inView: m ? 25 : 40,
+    period: 50,
+    bankFor: 20,
+    relief: 0.4,
+    curve: 0.8,
+    weight: m ? 0.8 : 1.1,
+    light: 0.5,
     margin: m ? 30 : 70,
     tolerance: m ? 0.8 : 0.4,
   });
@@ -209,9 +229,28 @@ function masthead(m) {
   });
   y += cellsH;
   body += hline(y + 0.5, 0, W);
+  // Under the figures: who the work was for, passing by on a loop.
+  const tickSize = 9;
+  const tickY = y + 18.5;
+  const from = pad + measure(F.mono, "PARTNERS", tickSize, 0.2) + (m ? 12 : 18);
+  const between = m ? 12 : 20;
+  let run = "";
+  let runW = 0;
+  for (const name of PARTNERS) {
+    run += text(F.mono, name, { x: runW, y: tickY, size: tickSize, tracking: 0.2, cls: "f2" });
+    runW += measure(F.mono, name, tickSize, 0.2) + between;
+    run += text(F.mono, "/", { x: runW, y: tickY, size: tickSize, cls: "fa" });
+    runW += measure(F.mono, "/", tickSize) + between;
+  }
+  runW = r(runW);
+  defs += `<clipPath id="pc"><rect x="${r(from)}" y="${y + 1}" width="${r(W - from - 1)}" height="28"/></clipPath>`;
+  // These names must not collide with the flight's, which are all "t" plus a letter.
+  css += `.pr{animation:pr ${Math.round(runW / (m ? 16 : 24))}s linear infinite}@keyframes pr{to{transform:translateX(${-runW}px)}}`;
   body +=
-    `<g style="animation:off ${nominalAt}s linear 1"><circle class="ok" cx="${pad + 3}" cy="${y + 15}" r="2.5"/>` +
-    text(F.mono, "ALL SYSTEMS NOMINAL", { x: pad + 13, y: y + 18.5, size: 9, tracking: 0.2, cls: "mu" }) +
+    `<g style="animation:off ${nominalAt}s linear 1">` +
+    text(F.mono, "PARTNERS", { x: pad, y: tickY, size: tickSize, tracking: 0.2, cls: "mu" }) +
+    vline(r(from - (m ? 6 : 9)) + 0.5, y + 1, y + 30) +
+    `<g clip-path="url(#pc)"><g transform="translate(${r(from + (m ? 6 : 9))} 0)"><g class="pr">${run}<g transform="translate(${runW} 0)">${run}</g></g></g></g>` +
     `</g>`;
   const H = y + 30;
 
@@ -414,15 +453,22 @@ function workRow(theme, m, index, work) {
 
 // ------------------------------------------------------------------- links
 
+// The three tiles share one row edge to edge. The space between them is drawn
+// into the first two, so the row needs no gaps of its own and fills the column.
+const LINK_GAP = 8 / 840;
+const LINK_WIDTHS = ["33.6%", "33.6%", "32.6%"];
+
 function linkTile(theme, m, link) {
-  const W = m ? 106 : 274;
+  const row = m ? MW : 840;
+  const spare = link === LINKS.at(-1) ? 0 : r(row * LINK_GAP);
+  const W = r((row - 2 * row * LINK_GAP) / 3);
   const H = m ? 44 : 56;
   const pad = m ? 10 : 20;
   const size = m ? 9 : 11;
   const body =
     text(F.monoMed, link.label, { x: pad, y: H / 2 + size * 0.35, size, tracking: 0.15 }) +
     text(F.mono, "↗", { x: W - pad, y: H / 2 + 5, size: m ? 12 : 15, anchor: "end", cls: "f2" });
-  return sheet({ w: W, h: H, theme, title: link.alt, body });
+  return sheet({ w: W, h: H, theme, title: link.alt, body, spare });
 }
 
 // ------------------------------------------------------------------ output
@@ -479,7 +525,7 @@ const readme = [
   `<!-- Drawn by scripts/build.mjs. Change the script and run \`npm run build\`. -->`,
   ``,
   `<p align="center">`,
-  `<a href="${SITE}">${mastheadPicture("ABFIN. Anthony Custable, design engineer. Mission-critical software for aerospace, defense and AI. 12+ years in software, 20+ products shipped, 8 industries served.")}</a>`,
+  `<a href="${SITE}">${mastheadPicture(`ABFIN. Anthony Custable, design engineer. Mission-critical software for aerospace, defense and AI. 12+ years in software, 20+ products shipped, 8 industries served. Partners: ${PARTNERS.join(", ")}.`)}</a>`,
   `</p>`,
   ``,
   `<p align="center">`,
@@ -498,7 +544,7 @@ const readme = [
   `</p>`,
   ``,
   `<p align="center">`,
-  LINKS.map((link) => linked(link.href, `link-${link.name}`, link.alt, "32%")).join(" "),
+  LINKS.map((link, i) => linked(link.href, `link-${link.name}`, link.alt, LINK_WIDTHS[i])).join(""),
   `</p>`,
   ``,
 ].join("\n");

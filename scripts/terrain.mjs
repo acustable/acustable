@@ -80,7 +80,8 @@ const n = (v) => {
  */
 export function flightSvg(valley, { id, w, h, lines = 32, inView = 10, across, horizon = 1.3, relief = 0.66, curve = 0.55, period = 40, weight, light = 0.92, margin, tolerance = 0.4, riseAt = 0.8, riseFor = 2.2, bankFor = 13 }) {
   const { columns, rows, heights } = valley;
-  const stride = rows / lines;
+  // The row of the valley each line follows: evenly spaced, whatever the count.
+  const rowOf = (j) => Math.floor(((lines - 1 - j) * rows) / lines);
   // Everything is measured from the vanishing point. At scale 1 the ground is at the window's bottom edge.
   const above = horizon * h;
   const ground = above + h;
@@ -89,16 +90,18 @@ export function flightSvg(valley, { id, w, h, lines = 32, inView = 10, across, h
   const step = (1 / atTop - 1) / inView;
   const peak = relief * ground;
   // A line leaves once its tallest peak is under the window, and starts again far above it.
-  const nearest = (ground + 12) / (ground - peak);
+  const nearest = (ground + 28) / (ground - peak);
   const farthest = 1 / (1 / nearest + lines * step);
   const scaleAt = (phase) => 1 / (1 / farthest - (1 / farthest - 1 / nearest) * phase);
+  // A line has to start again out of sight, above the window. If it would start inside, the loop needs more lines.
+  if (farthest * ground - above > -14) throw new Error(`flightSvg: ${lines} lines are too few for ${inView} in view`);
 
   let low = Infinity;
   let high = -Infinity;
-  for (let row = 0; row < rows; row += stride) {
+  for (let j = 0; j < lines; j++) {
     for (let c = 0; c < columns; c++) {
-      low = Math.min(low, heights[row * columns + c]);
-      high = Math.max(high, heights[row * columns + c]);
+      low = Math.min(low, heights[rowOf(j) * columns + c]);
+      high = Math.max(high, heights[rowOf(j) * columns + c]);
     }
   }
   // Lines in the window have to reach its sides. Past the edge of the valley, it is mirrored.
@@ -113,13 +116,15 @@ export function flightSvg(valley, { id, w, h, lines = 32, inView = 10, across, h
   const wide = Math.ceil((w / 2 + margin) / farthest) + 40;
   const drop = Math.ceil((ground + 40) / farthest);
 
+  // The share of a loop, in percent, a line is left out either side of starting again.
+  const clear = Math.min(0.1, 30 / lines);
   let defs = "";
   let back = "";
   let front = "";
   let css = "";
   for (let j = 0; j < lines; j++) {
     // The lowest row is the nearest, so flying forward meets the rows in order.
-    const at = (lines - 1 - j) * stride * columns;
+    const at = rowOf(j) * columns;
     const points = [];
     for (let o = -half; o <= half; o++) {
       const up = ((heights[at + mirrored(middle + o)] - low) / (high - low)) ** curve * peak;
@@ -136,27 +141,33 @@ export function flightSvg(valley, { id, w, h, lines = 32, inView = 10, across, h
 
     // Every line is in the picture twice. A line that has started again is the
     // farthest, and has to be painted first: until then the copy in front is
-    // shown, and after it the copy at the back.
-    const rest = `transform:scale(${n(scaleAt(j / lines) * 1000) / 1000});animation-delay:${n((-j / lines) * period)}s`;
+    // shown, and after it the copy at the back. A line that has started again
+    // covers the whole window with its fill, so the copy in front must be gone
+    // before that moment and the one at the back must wait until after it. Both
+    // switch while the line is out of sight, a moment either side, and in one
+    // step. The times are written out to a fraction of a millisecond: rounded
+    // ones leave the front copy up after its line has jumped, and the picture
+    // goes black for a frame or two.
+    const rest = `transform:scale(${scaleAt(j / lines).toFixed(4)});animation-delay:${((-j / lines) * period).toFixed(4)}s`;
     if (j === 0) {
       front += `<use href="#${id}0" class="${id}f" style="${rest}"/>`;
       continue;
     }
-    const turn = Math.round((1 - j / lines) * 1e4) / 100;
+    const turn = (1 - j / lines) * 100;
     css +=
-      `@keyframes ${id}a${j}{0%,${turn}%{opacity:0}${turn + 0.01}%,100%{opacity:1}}` +
-      `@keyframes ${id}c${j}{0%,${turn}%{opacity:1}${turn + 0.01}%,100%{opacity:0}}`;
+      `@keyframes ${id}a${j}{0%{opacity:0}${(turn + clear).toFixed(3)}%,100%{opacity:1}}` +
+      `@keyframes ${id}c${j}{0%{opacity:1}${(turn - clear).toFixed(3)}%,100%{opacity:0}}`;
     back += `<use href="#${id}${j}" class="${id}f" style="opacity:0;${rest},0s;animation-name:${id}g,${id}a${j}"/>`;
     front += `<use href="#${id}${j}" class="${id}f" style="${rest},0s;animation-name:${id}g,${id}c${j}"/>`;
   }
 
   // The scale over one pass. Distance falls steadily, so the scale climbs slowly and then fast.
-  const stops = 40;
+  const stops = 80;
   let pass = "";
-  for (let i = 0; i <= stops; i++) pass += `${n((i / stops) * 100)}%{transform:scale(${Math.round(scaleAt(i / stops) * 1000) / 1000})}`;
+  for (let i = 0; i <= stops; i++) pass += `${(i / stops) * 100}%{transform:scale(${scaleAt(i / stops).toFixed(4)})}`;
   css +=
     `@keyframes ${id}g{${pass}}` +
-    `.${id}f{animation:${id}g ${period}s linear infinite,${id}g ${period}s linear infinite}` +
+    `.${id}f{animation:${id}g ${period}s linear infinite,${id}g ${period}s step-end infinite}` +
     `.${id}z{fill:#000;stroke:#fff;stroke-opacity:${light};stroke-width:${weight};stroke-linejoin:round;vector-effect:non-scaling-stroke;` +
     `transform-origin:0 ${n(ground)}px;animation:${id}u ${riseFor}s cubic-bezier(.25,1,.5,1) ${riseAt}s both}` +
     `@keyframes ${id}u{from{transform:scaleY(0)}}` +

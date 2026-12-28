@@ -188,7 +188,8 @@ export const surface = (x, y, w, h) =>
   `<rect class="bg" x="${x}" y="${y}" width="${w}" height="${h}"/><rect fill="url(#gn)" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 
 /** Wrap a drawing in an <svg> with the theme's classes and a hairline frame. */
-export function sheet({ w, h, theme, title, body, css = "", defs = "" }) {
+/** `spare` is empty width to the right of the sheet: the space between it and a neighbor. */
+export function sheet({ w, h, theme, title, body, css = "", defs = "", spare = 0 }) {
   const t = THEMES[theme];
   const base =
     `.bg{fill:${t.bg}}.fg{fill:${t.fg}}.f2{fill:${t.f2}}.mu{fill:${t.mu}}.fa{fill:${t.fa}}` +
@@ -200,7 +201,7 @@ export function sheet({ w, h, theme, title, body, css = "", defs = "" }) {
   symbols = new Map();
   const still = `@media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(title)}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w + spare} ${h}" width="${w + spare}" height="${h}" role="img" aria-label="${esc(title)}">` +
     `<title>${esc(title)}</title>` +
     `<style>${base}${css}${still}</style>` +
     `<defs>${glyphs}${defs}` +
