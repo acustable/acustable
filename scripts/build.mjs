@@ -19,6 +19,7 @@ import {
   text,
   vline,
   wrap,
+  surface,
 } from "./lib.mjs";
 import { flightSvg, loadValley } from "./terrain.mjs";
 
@@ -170,7 +171,7 @@ function masthead(m) {
 
   // The three figures from the site, resolving one after another.
   let y = heroH;
-  body += `<rect class="bg" y="${y}" width="${W}" height="400"/>`;
+  body += surface(0, y, W, 400);
   body += hline(y + 0.5, 0, W);
   const cellH = m ? 52 : 108;
   const cellsH = m ? cellH * METRICS.length : cellH;
@@ -284,7 +285,14 @@ function nogap(theme, m) {
     const k = L.size / 96;
     body +=
       `<g style="opacity:0;animation:cv ${every}s linear ${start}s infinite">` +
-      cells.map((c) => `<rect class="${L.cover}" x="${r(c.x - 1)}" y="${r(L.y - cap - 3)}" width="${r(c.w + 2)}" height="${r(cap + 6)}"/>`).join("") +
+      cells
+        .map((c) => {
+          const box = [r(c.x - 1), r(L.y - cap - 3), r(c.w + 2), r(cap + 6)];
+          // A cover on the sheet itself carries the grain too, so it does not show as a flat patch.
+          if (L.cover === "bg") return surface(...box);
+          return `<rect class="${L.cover}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
+        })
+        .join("") +
       `</g>`;
     beats.forEach((ms, f) => {
       const dx = (rand() - 0.5) * 4 * k * 2;
