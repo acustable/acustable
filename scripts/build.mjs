@@ -154,7 +154,7 @@ function masthead(m) {
   // On load the outline draws itself, letter by letter, and then the land rises inside it.
   const letters = rows.flatMap((word, i) => glyphPaths(F.head, word, { x: pad, y: top + cap + i * leading, size: hs, tracking }).paths);
   css +=
-    `.rm{fill:none;stroke:#fff;stroke-opacity:.3;stroke-width:${rim * 2};stroke-dasharray:1;animation:dr 1s cubic-bezier(.65,0,.35,1) both}` +
+    `.rm{fill:none;stroke:#fff;stroke-opacity:.42;stroke-width:${rim * 2};stroke-dasharray:1;animation:dr 1s cubic-bezier(.65,0,.35,1) both}` +
     `@keyframes dr{from{stroke-dashoffset:1}}` +
     `.gr{animation:sh .5s ease .7s both}@keyframes sh{from{opacity:0}}`;
   body += letters.map((d, i) => `<path class="rm" pathLength="1" style="animation-delay:${i * 45}ms" d="${d}"/>`).join("");
