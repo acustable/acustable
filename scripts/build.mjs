@@ -135,7 +135,8 @@ function masthead(m) {
   const label = (str, x, anchor = "start") =>
     text(F.mono, str, { x, y: barH + (m ? 28 : 38), size: m ? 8.5 : 10, anchor, tracking: 0.2, cls: "mu" });
   body += label("ANTHONY CUSTABLE", pad);
-  body += label("MISSION-CRITICAL UI", W - pad, "end");
+  // Flower Mound, Texas.
+  body += label("33.0146° N / 97.0970° W", W - pad, "end");
 
   const tracking = -0.015;
   const hs = ((W - 2 * pad) / measure(F.head, "ENGINEER", 100, tracking)) * 100;
@@ -354,7 +355,7 @@ function nogap(theme, m) {
   const size = m ? 14 : 17;
   y += m ? 34 : 44;
   const paragraph =
-    "I design directly in the production codebase, and every change ships as a pull request. What stakeholders approve is what merges.";
+    "I engineer what I design. It arrives as a pull request in your codebase, so what you approve is what ships.";
   for (const row of wrap(F.body, paragraph, size, m ? W - 48 : 560)) {
     body += text(F.body, row, { x: cx, y, size, anchor: "middle", cls: "mu" });
     y += size * 1.6;
@@ -367,7 +368,7 @@ function nogap(theme, m) {
     h: Math.round(y + (m ? 36 : 48)),
     theme,
     title:
-      "NOGAP. No handoff. No waiting. No lost intent. I design directly in the production codebase, and every change ships as a pull request. What stakeholders approve is what merges.",
+      "NOGAP. No handoff. No waiting. No lost intent. I engineer what I design. It arrives as a pull request in your codebase, so what you approve is what ships.",
     body,
     css,
     defs,
@@ -531,7 +532,7 @@ const readme = [
   `</p>`,
   ``,
   `<p align="center">`,
-  linked(`${SITE}/nogap`, "nogap", "NOGAP. No handoff. No waiting. No lost intent. I design directly in the production codebase, and every change ships as a pull request. What stakeholders approve is what merges. Read the method."),
+  linked(`${SITE}/nogap`, "nogap", "NOGAP. No handoff. No waiting. No lost intent. I engineer what I design. It arrives as a pull request in your codebase, so what you approve is what ships. Read the method."),
   `</p>`,
   ``,
   `<p align="center">`,

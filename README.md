@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-<a href="https://abfin.co/nogap"><picture><source media="(prefers-color-scheme: dark) and (max-width: 600px), (prefers-color-scheme: dark) and (min-width: 768px) and (max-width: 1011px)" srcset="assets/nogap-dark-m.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/nogap-dark.svg"><source media="(max-width: 600px), (min-width: 768px) and (max-width: 1011px)" srcset="assets/nogap-light-m.svg"><img src="assets/nogap-light.svg" alt="NOGAP. No handoff. No waiting. No lost intent. I design directly in the production codebase, and every change ships as a pull request. What stakeholders approve is what merges. Read the method." width="100%"></picture></a>
+<a href="https://abfin.co/nogap"><picture><source media="(prefers-color-scheme: dark) and (max-width: 600px), (prefers-color-scheme: dark) and (min-width: 768px) and (max-width: 1011px)" srcset="assets/nogap-dark-m.svg"><source media="(prefers-color-scheme: dark)" srcset="assets/nogap-dark.svg"><source media="(max-width: 600px), (min-width: 768px) and (max-width: 1011px)" srcset="assets/nogap-light-m.svg"><img src="assets/nogap-light.svg" alt="NOGAP. No handoff. No waiting. No lost intent. I engineer what I design. It arrives as a pull request in your codebase, so what you approve is what ships. Read the method." width="100%"></picture></a>
 </p>
 
 <p align="center">
