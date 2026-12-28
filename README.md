@@ -1,7 +1,7 @@
 <!-- Drawn by scripts/build.mjs. Change the script and run `npm run build`. -->
 
 <p align="center">
-<a href="https://abfin.co"><picture><source media="(max-width: 600px), (min-width: 768px) and (max-width: 1011px)" srcset="assets/masthead-m.svg"><img src="assets/masthead.svg" alt="ABFIN. Anthony Custable, design engineer. Mission-critical software for aerospace, defense and AI. 12+ years in software, 20+ products shipped, 8 industries served. Partners: U.S. AIR FORCE, UNION, ACCELINT, CLOUDBEES, NAVI AI, ULTIMATE KNOWLEDGE, COFENSE, NOAA, COLOSSAL BIOSCIENCES." width="100%"></picture></a>
+<a href="https://abfin.co"><picture><source media="(max-width: 600px), (min-width: 768px) and (max-width: 1011px)" srcset="assets/masthead-m.svg"><img src="assets/masthead.svg" alt="ABFIN. Anthony Custable, design engineer. Mission-critical software for aerospace, defense and AI. 12+ years in software, 20+ products shipped, 8 industries served. Partners: U.S. AIR FORCE, U.S. NAVY, JSOC, UNION, ACCELINT, CLOUDBEES, NAVI AI, ULTIMATE KNOWLEDGE, COFENSE, NOAA, COLOSSAL BIOSCIENCES." width="100%"></picture></a>
 </p>
 
 <p align="center">

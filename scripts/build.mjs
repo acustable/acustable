@@ -72,9 +72,11 @@ const WORKS = [
   },
 ];
 
-// Organizations named on abfin.co, on its work and experience pages, plus Ultimate Knowledge, added by hand.
+// Organizations named on abfin.co, on its work and experience pages, plus the U.S. Navy, JSOC and Ultimate Knowledge, added by hand.
 const PARTNERS = [
   "U.S. AIR FORCE",
+  "U.S. NAVY",
+  "JSOC",
   "UNION",
   "ACCELINT",
   "CLOUDBEES",
