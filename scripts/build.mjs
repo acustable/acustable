@@ -20,16 +20,16 @@ import {
   vline,
   wrap,
 } from "./lib.mjs";
-import { drawTerrain, loadValley, terrainSvg } from "./terrain.mjs";
+import { flightSvg, loadValley } from "./terrain.mjs";
 
 const SITE = "https://abfin.co";
 // Phone artwork is drawn at the width GitHub gives a README on a phone.
 const MW = 340;
 
 const METRICS = [
-  { value: "10+", label: "YEARS_IN_SOFTWARE", code: "EXP" },
-  { value: "20+", label: "PRODUCTS_SHIPPED", code: "PRD" },
-  { value: "8", label: "INDUSTRIES_SERVED", code: "IND" },
+  { value: "12+", label: "YEARS_IN_SOFTWARE" },
+  { value: "20+", label: "PRODUCTS_SHIPPED" },
+  { value: "8", label: "INDUSTRIES_SERVED" },
 ];
 
 // Titles, roles, clients, years and one-liners as published on abfin.co.
@@ -90,14 +90,6 @@ function logo({ x, y, height }) {
 
 const valley = loadValley();
 
-// Where the camera hangs over the valley, swaying from one side to the other.
-const STRETCH = 230;
-const overhead = (side) => ({
-  eye: [side * 5, 25, STRETCH],
-  target: [side * 6, 1, STRETCH + 60],
-  roll: side * 0.03,
-});
-
 /** The masthead is dark in both themes, like the terrain pages on abfin.co. */
 function masthead(m) {
   const W = m ? MW : 840;
@@ -108,9 +100,12 @@ function masthead(m) {
   const resolveAt = [1.6, 2.15, 2.7];
   const scrambleFor = 0.45;
   const nominalAt = 3.2;
+  const again = 11;
 
   let body = "";
-  let css = "";
+  let css =
+    `@keyframes rf{0%,${r((scrambleFor / 5 / again) * 100)}%{opacity:1}${r((scrambleFor / 5 / again) * 100 + 0.01)}%,100%{opacity:0}}` +
+    `@keyframes rs{0%,${r((scrambleFor / again) * 100)}%{opacity:0}${r((scrambleFor / again) * 100 + 0.01)}%,100%{opacity:1}}`;
   let defs = "";
 
   // Top bar
@@ -136,31 +131,38 @@ function masthead(m) {
     .map((word, i) => glyphPaths(F.head, word, { x: pad, y: top + cap + i * leading, size: hs, tracking }).paths.join(""))
     .join("");
   const blockH = cap + (rows.length - 1) * leading;
-  const rim = m ? 1.5 : 2.4;
+  const rim = m ? 0.9 : 1.3;
 
-  // The camera looks down on the land, as it does when a project page opens.
-  const frame = { w: W, h: Math.round(W * (m ? 0.85 : 0.625)) };
-  const box = { x: 0, y: Math.round(frame.h * 0.3), w: W, h: Math.ceil(blockH) + 2 };
-  const weight = m ? 0.9 : 1.3;
-  const lines = drawTerrain(valley, {
-    canvas: frame,
-    crop: box,
-    views: [-1, 1].map(overhead),
-    weight,
-    density: (frame.h / 1.5) * (m ? 0.8 : 1),
-    tolerance: 0.3,
+  // On load the outline draws itself, letter by letter, and then the land rises inside it.
+  const letters = rows.flatMap((word, i) => glyphPaths(F.head, word, { x: pad, y: top + cap + i * leading, size: hs, tracking }).paths);
+  css +=
+    `.rm{fill:none;stroke:#fff;stroke-opacity:.8;stroke-width:${rim * 2};stroke-dasharray:1;animation:dr 1s cubic-bezier(.65,0,.35,1) both}` +
+    `@keyframes dr{from{stroke-dashoffset:1}}` +
+    `.gr{animation:sh .5s ease .7s both}@keyframes sh{from{opacity:0}}`;
+  body += letters.map((d, i) => `<path class="rm" pathLength="1" style="animation-delay:${i * 45}ms" d="${d}"/>`).join("");
+
+  // The flight: the valley passes under the title for as long as the page is open.
+  const flight = flightSvg(valley, {
+    id: "t",
+    w: W,
+    h: Math.ceil(blockH) + 2,
+    across: 233,
+    inView: 12,
+    weight: m ? 1 : 1.5,
+    // Dimmer than the outline, so the letters read first.
+    light: 0.28,
+    margin: m ? 30 : 70,
+    tolerance: m ? 0.8 : 0.4,
   });
-  const ground = terrainSvg(lines, { id: "t" });
-  css += ground.css;
-  defs += `<clipPath id="win"><path d="${head}"/></clipPath>`;
+  css += flight.css;
+  defs += flight.defs + `<clipPath id="win"><path d="${head}"/></clipPath>`;
   body +=
-    `<path d="${head}" fill="none" stroke="#fff" stroke-width="${rim * 2}"/>` +
     `<path d="${head}" fill="#000"/>` +
-    `<g clip-path="url(#win)"><g transform="translate(0 ${r(top - 1)})">${ground.body}</g></g>`;
+    `<g class="gr" clip-path="url(#win)"><g transform="translate(0 ${r(top - 1)})">${flight.body}</g></g>`;
 
   let leadY = top + blockH + (m ? 34 : 48);
   const leadSize = m ? 15 : 20;
-  for (const line of wrap(F.body, "Mission-critical software for aerospace, defense and AI.", leadSize, m ? W - 2 * pad : 360)) {
+  for (const line of wrap(F.body, "Mission-critical software for aerospace, defense and AI.", leadSize, W - 2 * pad)) {
     body += text(F.body, line, { x: pad, y: leadY, size: leadSize });
     leadY += leadSize * 1.35;
   }
@@ -170,7 +172,7 @@ function masthead(m) {
   let y = heroH;
   body += `<rect class="bg" y="${y}" width="${W}" height="400"/>`;
   body += hline(y + 0.5, 0, W);
-  const cellH = m ? 64 : 124;
+  const cellH = m ? 52 : 108;
   const cellsH = m ? cellH * METRICS.length : cellH;
   const rand = seeded(7);
   const CHARS = "0123456789ABCDEF#$%&";
@@ -180,14 +182,14 @@ function masthead(m) {
     const top = m ? y + cellH * i : y;
     const cellX = m ? W - pad : (W / 6) * (2 * i + 1);
     const anchor = m ? "end" : "middle";
-    const valueY = top + (m ? 43 : 82);
+    const valueY = top + (m ? 37 : 82);
     const valueSize = m ? 30 : 44;
     const value = (str, cls, style) =>
       text(F.head, str, { x: cellX, y: valueY, size: valueSize, anchor, cls, attrs: `style="${style}"` });
 
     if (m) {
       if (i > 0) body += hline(top + 0.5, 0, W);
-      body += chip(metric.label, { x: pad, y: top + 24, size: 9 }).svg;
+      body += chip(metric.label, { x: pad, y: top + 26, size: 9 }).svg;
     } else {
       if (i > 0) body += vline((W / 3) * i + 0.5, y, y + cellH);
       body += chip(metric.label, { x: cellX, y: top + 30, size: 9.5, anchor: "middle" }).svg;
@@ -198,31 +200,11 @@ function masthead(m) {
     const frames = 5;
     for (let k = 0; k < frames; k++) {
       const str = [...metric.value].map(() => CHARS[Math.floor(rand() * CHARS.length)]).join("");
-      body += value(str, "mu", `opacity:0;animation:on ${r(scrambleFor / frames)}s linear ${r(from + (k * scrambleFor) / frames)}s 1`);
+      const first = `on ${r(scrambleFor / frames)}s linear ${r(from + (k * scrambleFor) / frames)}s 1`;
+      body += value(str, "mu", `opacity:0;animation:${first},rf ${again}s linear ${r(8 + i * 1.3 + (k * scrambleFor) / frames)}s infinite`);
     }
-    body += value(metric.value, "fg", `animation:off ${at}s linear 1`);
-
-    const statusY = top + (m ? 48 : 106);
-    const size = m ? 8 : 8.5;
-    const code = `[${metric.code}]`;
-    const codeW = measure(F.mono, code, size, 0.3);
-    const gap = size * 0.9;
-    const total = codeW + gap + measure(F.mono, "CLEAR", size, 0.3);
-    const sx = m ? pad : cellX - total / 2;
-    body +=
-      `<g style="animation:off ${at}s linear 1">` +
-      text(F.mono, code, { x: sx, y: statusY, size, tracking: 0.3, cls: "mu" }) +
-      text(F.mono, "CLEAR", { x: sx + codeW + gap, y: statusY, size, tracking: 0.3, cls: "ok" }) +
-      `</g>`;
-    body += text(F.mono, "RESOLVING...", {
-      x: m ? pad : cellX,
-      y: statusY,
-      size,
-      anchor: m ? "start" : "middle",
-      tracking: 0.3,
-      cls: "fa",
-      attrs: `style="opacity:0;animation:on ${r(at)}s linear 1"`,
-    });
+    // The number scrambles again every so often, one figure after another.
+    body += value(metric.value, "fg", `animation:off ${at}s linear 1,rs ${again}s linear ${r(8 + i * 1.3)}s infinite`);
   });
   y += cellsH;
   body += hline(y + 0.5, 0, W);
@@ -250,6 +232,8 @@ function nogap(theme, m) {
   const W = m ? MW : 840;
   const cx = W / 2;
   let body = "";
+  let defs = "";
+  const set = [];
 
   const chipY = m ? 38 : 50;
   body += chip("NOGAP", { x: cx, y: chipY, size: m ? 9 : 10, anchor: "middle" }).svg;
@@ -258,28 +242,72 @@ function nogap(theme, m) {
   const blockSize = m ? 27 : 50;
   const blockH = m ? 40 : 70;
   const base = chipY + (m ? 24 : 32) + hs * 0.7;
-  body += text(F.head, "NO HANDOFF.", { x: cx, y: base, size: hs, anchor: "middle", tracking: -0.04 });
+  const line = (font, str, size, tracking, y, cls, cover) => {
+    const x0 = cx - measure(font, str, size, tracking) / 2;
+    body += text(font, str, { x: x0, y, size, tracking, cls });
+    set.push({ font, str, size, tracking, x0, y, cls, cover });
+  };
+  line(F.head, "NO HANDOFF.", hs, -0.04, base, "fg", "bg");
   let y = base + (m ? 12 : 18);
-  for (const line of ["NO WAITING.", "NO LOST INTENT."]) {
-    body += chip(line, {
-      x: cx,
-      y: y + blockH / 2,
-      size: blockSize,
-      anchor: "middle",
-      font: F.monoBold,
-      tracking: 0.06,
-      padX: m ? 12 : 20,
-      padY: (blockH - blockSize * 0.7) / 2,
-    }).svg;
+  const capOf = (font, size) => (font.capHeight / font.unitsPerEm) * size;
+  for (const str of ["NO WAITING.", "NO LOST INTENT."]) {
+    const tracking = 0.06;
+    const w = measure(F.monoBold, str, blockSize, tracking) + (m ? 24 : 40);
+    body += `<rect class="hb" x="${r(cx - w / 2)}" y="${r(y)}" width="${r(w)}" height="${blockH}"/>`;
+    line(F.monoBold, str, blockSize, tracking, y + blockH / 2 + capOf(F.monoBold, blockSize) / 2, "hf", "hb");
     y += blockH;
   }
+
+  // The site's glitch: now and then one to three letters next to each other
+  // scramble for a moment, shaking and splitting into colors, then settle.
+  const every = 9;
+  const beats = [0, 50, 100, 150, 200, 250, 340, 430];
+  const pc = (ms) => r((ms / (every * 1000)) * 100);
+  const css =
+    `.c1{fill:rgba(255,0,0,.7)}.c2{fill:rgba(0,255,255,.7)}.c3{fill:rgba(0,0,255,.5)}.c4{fill:rgba(0,255,0,.4)}` +
+    `@keyframes gf{0%,${pc(50)}%{opacity:1}${pc(51)}%,100%{opacity:0}}` +
+    `@keyframes cv{0%,${pc(300)}%{opacity:1}${pc(301)}%,${pc(339)}%{opacity:0}${pc(340)}%,${pc(390)}%{opacity:1}` +
+    `${pc(391)}%,${pc(429)}%{opacity:0}${pc(430)}%,${pc(480)}%{opacity:1}${pc(481)}%,100%{opacity:0}}`;
+  const rand = seeded(23);
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const SPLIT = [[-8, -3], [8, 3], [-4, 6], [5, -5]];
+  [0.9, 2.4, 3.8, 5.3, 6.6, 8.0].forEach((start, b) => {
+    const L = set[[0, 2, 1, 0, 1, 2][b]];
+    const noise = [..."!@#$%&*<>[]{}|/\\=+~^?_"].filter((ch) => L.font.hasGlyphForCodePoint(ch.codePointAt(0)));
+    const spots = [...L.str].map((ch, i) => (/[A-Z]/.test(ch) ? i : -1)).filter((i) => i >= 0);
+    const first = Math.floor(rand() * spots.length);
+    const cells = spots.slice(first, first + 1 + Math.floor(rand() * 3)).map((i) => ({
+      x: L.x0 + measure(L.font, L.str.slice(0, i), L.size, L.tracking) + (i ? L.tracking * L.size : 0),
+      w: measure(L.font, L.str[i], L.size),
+    }));
+    const cap = capOf(L.font, L.size);
+    const k = L.size / 96;
+    body +=
+      `<g style="opacity:0;animation:cv ${every}s linear ${start}s infinite">` +
+      cells.map((c) => `<rect class="${L.cover}" x="${r(c.x - 1)}" y="${r(L.y - cap - 3)}" width="${r(c.w + 2)}" height="${r(cap + 6)}"/>`).join("") +
+      `</g>`;
+    beats.forEach((ms, f) => {
+      const dx = (rand() - 0.5) * 4 * k * 2;
+      const dy = (rand() - 0.5) * 3 * k * 2;
+      let frame = "";
+      cells.forEach((c, j) => {
+        const ch = pick(noise);
+        const id = `g${b}${f}${j}`;
+        defs += text(L.font, ch, { x: c.x + (c.w - measure(L.font, ch, L.size)) / 2, y: L.y, size: L.size, cls: "", attrs: `id="${id}"` });
+        frame +=
+          SPLIT.map(([ox, oy], n) => `<use href="#${id}" class="c${n + 1}" x="${r(ox * k)}" y="${r(oy * k)}"/>`).join("") +
+          `<use href="#${id}" class="${L.cls}"/>`;
+      });
+      body += `<g transform="translate(${r(dx)} ${r(dy)})" style="opacity:0;animation:gf ${every}s linear ${r(start + ms / 1000)}s infinite">${frame}</g>`;
+    });
+  });
 
   const size = m ? 14 : 17;
   y += m ? 34 : 44;
   const paragraph =
     "I design directly in the production codebase, and every change ships as a pull request. What stakeholders approve is what merges.";
-  for (const line of wrap(F.body, paragraph, size, m ? W - 48 : 560)) {
-    body += text(F.body, line, { x: cx, y, size, anchor: "middle", cls: "mu" });
+  for (const row of wrap(F.body, paragraph, size, m ? W - 48 : 560)) {
+    body += text(F.body, row, { x: cx, y, size, anchor: "middle", cls: "mu" });
     y += size * 1.6;
   }
   y += m ? 10 : 14;
@@ -292,6 +320,8 @@ function nogap(theme, m) {
     title:
       "NOGAP. No handoff. No waiting. No lost intent. I design directly in the production codebase, and every change ships as a pull request. What stakeholders approve is what merges.",
     body,
+    css,
+    defs,
   });
 }
 
@@ -325,12 +355,14 @@ function workRow(theme, m, index, work) {
   const W = m ? MW : 840;
   const no = String(index + 1).padStart(2, "0");
   let body = "";
+  let lit = "";
   let H;
   if (m) {
     const pad = 16;
     body += text(F.mono, no, { x: pad, y: 33, size: 10, tracking: 0.1, cls: "fa" });
     body += text(F.head, work.title, { x: pad + 30, y: 36, size: 21, tracking: -0.02 });
     body += text(F.mono, "↗", { x: W - pad, y: 36, size: 16, anchor: "end" });
+    lit += `<rect class="fg" width="2" height="400"/>` + text(F.mono, no, { x: pad, y: 33, size: 10, tracking: 0.1 });
     body += chip(work.role, { x: pad, y: 61, size: 8, tracking: 0.1 }).svg;
     body += text(F.mono, work.client, { x: pad, y: 87, size: 8.5, tracking: 0.15, cls: "mu" });
     let y = 111;
@@ -351,13 +383,24 @@ function workRow(theme, m, index, work) {
     body += text(F.mono, work.client, { x: W - 68, y: 68, size: 9, anchor: "end", tracking: 0.15, cls: "mu" });
     body += vline(W - 48.5, 0, H);
     body += text(F.mono, "↗", { x: W - 24, y: H / 2 + 5, size: 15, anchor: "middle" });
+    lit +=
+      `<rect class="fg" width="2" height="${H}"/>` +
+      text(F.mono, no, { x: 24, y: 43, size: 10, tracking: 0.1 }) +
+      `<rect class="hb" x="${W - 48}" width="48" height="${H}"/>` +
+      text(F.mono, "↗", { x: W - 24, y: H / 2 + 5, size: 15, anchor: "middle", cls: "hf" });
   }
+  // A highlight steps down the list, a few seconds on each row.
+  const stay = 3;
+  const round = WORKS.length * stay;
+  const css = `@keyframes hl{0%{opacity:0}2%,${r(100 / WORKS.length - 2)}%{opacity:1}${r(100 / WORKS.length)}%,100%{opacity:0}}`;
+  body += `<g style="opacity:0;animation:hl ${round}s ease ${index * stay}s infinite">${lit}</g>`;
   return sheet({
     w: W,
     h: H,
     theme,
     title: `${no} ${work.title}. ${work.role.replace(" // ", ", ")}. ${work.client}. ${work.line}`,
     body,
+    css,
   });
 }
 
@@ -428,7 +471,7 @@ const readme = [
   `<!-- Drawn by scripts/build.mjs. Change the script and run \`npm run build\`. -->`,
   ``,
   `<p align="center">`,
-  `<a href="${SITE}">${mastheadPicture("ABFIN. Anthony Custable, design engineer. Mission-critical software for aerospace, defense and AI. 10+ years in software, 20+ products shipped, 8 industries served.")}</a>`,
+  `<a href="${SITE}">${mastheadPicture("ABFIN. Anthony Custable, design engineer. Mission-critical software for aerospace, defense and AI. 12+ years in software, 20+ products shipped, 8 industries served.")}</a>`,
   `</p>`,
   ``,
   `<p align="center">`,
