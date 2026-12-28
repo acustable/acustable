@@ -1,18 +1,14 @@
 // The ABFIN terrain, drawn as SVG paths.
-// A port of the portfolio's WebGL scene (src/lib/terrain/scene.ts): the same
-// baked valley, the same camera, the same rule for thinning distant lines.
-// Each cross-section is a path filled with black, painted far to near, so a
-// ridge hides the ones behind it.
+// The valley is the one baked for the portfolio's WebGL scene
+// (src/lib/terrain/scene.ts). Each cross-section is a path filled with black,
+// painted far to near, so a ridge hides the ones behind it.
 
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { ROOT } from "./lib.mjs";
 
-const EVERY = 2;
-const LINES = 118;
 const MAX_HEIGHT = 64;
-const NEAR = 0.6;
 
 /** Reads the valley baked by the portfolio's scripts/bake-terrain.mjs. */
 export function loadValley(file = path.join(ROOT, "scripts/brand/valley.bin")) {
@@ -28,33 +24,6 @@ export function loadValley(file = path.join(ROOT, "scripts/brand/valley.bin")) {
     }
   }
   return { columns, rows, cell: cell / 1e6, heights };
-}
-
-const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => {
-  const length = Math.hypot(...a) || 1;
-  return a.map((v) => v / length);
-};
-const smoothstep = (a, b, v) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
-function camera({ eye, target, roll = 0, focal = 1.1 }) {
-  const forward = unit(minus(target, eye));
-  const flat = unit(cross([0, 1, 0], forward));
-  const up = cross(forward, flat);
-  const c = Math.cos(roll);
-  const s = Math.sin(roll);
-  return {
-    eye,
-    focal,
-    forward,
-    right: flat.map((v, i) => v * c + up[i] * s),
-    over: up.map((v, i) => v * c - flat[i] * s),
-  };
 }
 
 /** Points to keep so the line stays within `tolerance` pixels of itself. */
@@ -90,196 +59,109 @@ const n = (v) => {
 };
 
 /**
- * Draws one view of the valley.
+ * A flight over the valley that never ends, seen through a window `w` by `h`.
  *
- * `canvas` is the full frame the camera sees, and `crop` the part of it that is
- * kept, so a wide strip can show the same picture a 16:10 screen would.
- * `views` are the camera positions the lines move between. The first is the
- * resting picture; `flat` adds the same view with the land not yet risen.
- * Returns one entry per visible line, far to near, with a path for each view.
+ * A cross-section of the land, seen from the air, is the same shape at every
+ * distance: only its size changes, about the point on the horizon the camera
+ * flies toward. So each line is drawn once and only scaled, small where it
+ * comes in at the top of the window and growing as it passes underneath. The
+ * lines are evenly spaced along the valley and move at one speed, which on
+ * screen means they spread apart and speed up as they come near, as land does.
+ * The valley loops, so a line that has passed the camera starts again at the
+ * far end. Only transforms move, so it runs in every browser.
+ *
+ * `lines` is how many cross-sections make up the loop and `inView` how many of
+ * them are in the window at once. `across` is the columns of valley across the
+ * bottom of the window, `horizon` how far above the window the horizon sits,
+ * in window heights, and `relief` the height of the tallest peak as a share of
+ * the camera's. `curve` is a power below 1 that gives the low ground more of
+ * that height than the peaks. `period` is the seconds for one loop, `light`
+ * the brightness of the lines, and `margin` the spare width that banking uncovers.
  */
-export function drawTerrain(valley, { canvas, crop, views, weight = 1, tolerance = 0.3, density = 600 }) {
-  const { columns, rows, cell, heights } = valley;
-  const step = cell * EVERY;
-  const end = LINES * step;
-  const frames = [...views.map((view) => ({ view, rise: 1 })), { view: views[0], rise: 0 }];
-  const cams = frames.map(({ view }) => camera(view));
-  const first = Math.floor(views[0].eye[2] / step) - 1;
-  const bottom = crop.h + 24;
-  const lines = [];
-
-  for (let i = LINES - 1; i >= 0; i--) {
-    const line = first + i;
-    const row = line * EVERY;
-    const z = row * cell;
-    const away = z - views[0].eye[2];
-    if (away < NEAR) continue;
-
-    // The scene's rule: far lines drop out, every other one, then every other one again.
-    const depth = line === 0 ? 3 : (line & 1) === 1 ? 0 : (line & 3) === 2 ? 1 : (line & 7) === 4 ? 2 : 3;
-    const focal = views[0].focal ?? 1.1;
-    const apart = (EVERY * cell * focal * density * weight * 17) / Math.max(away * away, 1);
-    const room = (apart * 2 ** depth) / weight;
-    const shown = depth === 3 ? 1 : smoothstep(1.5, 3, room);
-    const light = 0.92 * shown * smoothstep(end * 0.97, end * 0.62, away);
-    if (light < 0.03) continue;
-
-    const at = (((row % rows) + rows) % rows) * columns;
-    const projected = frames.map(({ rise }, f) => {
-      const cam = cams[f];
-      const points = [];
-      for (let column = 0; column < columns; column++) {
-        const d = minus([(column - 0.5 * columns) * cell, heights[at + column] * rise, z], cam.eye);
-        const w = dot(cam.forward, d);
-        points.push(
-          w < NEAR
-            ? null
-            : [
-                canvas.w / 2 + (dot(cam.right, d) / w) * cam.focal * canvas.h - crop.x,
-                canvas.h / 2 - (dot(cam.over, d) / w) * cam.focal * canvas.h - crop.y,
-              ],
-        );
-      }
-      return points;
-    });
-
-    // The run of columns that is on screen in any of the views, and one more each side.
-    let from = columns;
-    let to = -1;
-    for (const points of projected) {
-      for (let column = 0; column < columns; column++) {
-        const p = points[column];
-        if (p && p[0] >= -2 && p[0] <= crop.w + 2) {
-          from = Math.min(from, column);
-          to = Math.max(to, column);
-        }
-      }
-    }
-    if (to < 0) continue;
-    from = Math.max(0, from - 1);
-    to = Math.min(columns - 1, to + 1);
-    const runs = projected.map((points) => points.slice(from, to + 1));
-    if (runs.some((run) => run.some((p) => !p))) continue;
-    if (runs.every((run) => run.every((p) => p[1] > crop.h + 4))) continue;
-    if (runs.slice(0, -1).every((run) => run.every((p) => p[1] < -4))) continue;
-
-    const keep = new Set();
-    for (const run of runs.slice(0, -1)) keepers(run, tolerance, keep);
-    const order = [...keep].sort((a, b) => a - b);
-
-    const paths = runs.map((run) => {
-      const kept = order.map((k) => [Math.round(run[k][0] * 10) / 10, Math.round(run[k][1] * 10) / 10]);
-      // A line that stops short of the right edge runs on level, so its end is never seen.
-      const last = kept[kept.length - 1];
-      const tail = [Math.max(last[0], crop.w + 6), last[1]];
-      let d = `M${n(kept[0][0])} ${n(kept[0][1])}l`;
-      const all = [...kept, tail];
-      for (let k = 1; k < all.length; k++) {
-        const dx = n(all[k][0] - all[k - 1][0]);
-        const dy = n(all[k][1] - all[k - 1][1]);
-        d += `${k > 1 && !dx.startsWith("-") ? " " : ""}${dx}${dy.startsWith("-") ? "" : " "}${dy}`;
-      }
-      // Down and back along the bottom, out of sight, so the fill hides what is behind.
-      return `${d}V${bottom}H${n(Math.min(kept[0][0], -6))}`;
-    });
-
-    lines.push({
-      rest: paths[0],
-      moves: paths.slice(1, -1),
-      flat: paths[paths.length - 1],
-      light: Math.round(light * 100) / 100,
-      width: Math.round(weight * (1 - 0.38 * smoothstep(20, end * 0.7, away)) * 100) / 100,
-    });
-  }
-  return lines;
-}
-
-/**
- * The lines as SVG, with the land rising once and then swaying between views.
- * Browsers that cannot animate a path's `d` (Safari) show the resting picture.
- */
-export function terrainSvg(lines, { id, ink = "#fff", ground = "#000", riseFor = 2.2, swayFor = 14, motion = true }) {
-  let body = "";
-  let css = `.${id} path{fill:${ground};stroke:${ink};stroke-linejoin:round;stroke-linecap:round}`;
-  lines.forEach((line, i) => {
-    const name = `${id}${i}`;
-    body += `<path id="${name}" d="${line.rest}" stroke-opacity="${line.light}" stroke-width="${line.width}"/>`;
-    if (!motion) return;
-    const sway = line.moves.length
-      ? `,${name}s ${swayFor}s cubic-bezier(.37,0,.63,1) ${riseFor}s infinite alternate`
-      : "";
-    css += `#${name}{animation:${name}r ${riseFor}s cubic-bezier(.25,1,.5,1) both${sway}}`;
-    css += `@keyframes ${name}r{from{d:path("${line.flat}")}}`;
-    if (line.moves.length) css += `@keyframes ${name}s{to{d:path("${line.moves[0]}")}}`;
-  });
-  return { body: `<g class="${id}">${body}</g>`, css };
-}
-
-/**
- * The valley as a ridgeline plot, the way the ABFIN banner draws it: seen from
- * far off and above, so the lines keep their spacing and the mountains fill the
- * frame. `columns` is the span across the valley, `row` the nearest
- * cross-section, `stride` the rows between lines and `count` how many lines.
- * `sky` is the share of the frame above the farthest line's foot, `lift` the
- * height of the tallest peak in the span as a share of the frame, and `taper`
- * how much narrower the far end is drawn. `leans` are the sideways slants the
- * picture moves between. Returns the same lines as drawTerrain.
- */
-export function drawRidges(valley, { frame, columns: [c0, c1], row, stride, count, sky = 0.3, lift = 0.4, taper = 0.12, leans = [0], weight = 1, tolerance = 0.25 }) {
+export function flightSvg(valley, { id, w, h, lines = 32, inView = 10, across, horizon = 1.3, relief = 0.66, curve = 0.55, period = 40, weight, light = 0.92, margin, tolerance = 0.4, riseAt = 0.8, riseFor = 2.2, bankFor = 13 }) {
   const { columns, rows, heights } = valley;
-  const span = c1 - c0;
-  const margin = Math.ceil(span * 0.3);
-  const from = Math.max(0, c0 - margin);
-  const to = Math.min(columns - 1, c1 + margin);
-  const at = (k) => ((((row + k * stride) % rows) + rows) % rows) * columns;
+  const stride = rows / lines;
+  // Everything is measured from the vanishing point. At scale 1 the ground is at the window's bottom edge.
+  const above = horizon * h;
+  const ground = above + h;
+  const per = w / across;
+  const atTop = above / ground;
+  const step = (1 / atTop - 1) / inView;
+  const peak = relief * ground;
+  // A line leaves once its tallest peak is under the window, and starts again far above it.
+  const nearest = (ground + 12) / (ground - peak);
+  const farthest = 1 / (1 / nearest + lines * step);
+  const scaleAt = (phase) => 1 / (1 / farthest - (1 / farthest - 1 / nearest) * phase);
 
   let low = Infinity;
   let high = -Infinity;
-  for (let k = 0; k < count; k++) {
-    for (let c = c0; c <= c1; c++) {
-      const v = heights[at(k) + c];
-      low = Math.min(low, v);
-      high = Math.max(high, v);
+  for (let row = 0; row < rows; row += stride) {
+    for (let c = 0; c < columns; c++) {
+      low = Math.min(low, heights[row * columns + c]);
+      high = Math.max(high, heights[row * columns + c]);
     }
   }
-  const perUnit = (frame.h * lift) / (high - low || 1);
-  const gap = (frame.h * (1 - sky)) / (count - 1);
-  const bottom = frame.h + 24;
-  const lines = [];
+  // Lines in the window have to reach its sides. Past the edge of the valley, it is mirrored.
+  const half = Math.ceil((w / 2 + margin) / atTop / per);
+  const middle = Math.floor(columns / 2);
+  const mirrored = (c) => {
+    const last = columns - 1;
+    const m = Math.abs(c) % (2 * last);
+    return m > last ? 2 * last - m : m;
+  };
+  // Beyond that each line runs on level, and down and back out of sight, so its fill hides the lines behind.
+  const wide = Math.ceil((w / 2 + margin) / farthest) + 40;
+  const drop = Math.ceil((ground + 40) / farthest);
 
-  for (let k = count - 1; k >= 0; k--) {
-    const far = k / (count - 1);
-    const foot = frame.h - 1 - k * gap;
-    const wide = 1 - taper * far;
-    const project = (lean, rise) => {
-      const points = [];
-      for (let c = from; c <= to; c++) {
-        const x = frame.w / 2 + (((c - c0) / span - 0.5) * frame.w + lean * (k - (count - 1) / 2) * gap) * wide;
-        points.push([x, foot - (heights[at(k) + c] - low) * perUnit * wide * rise]);
-      }
-      return points;
-    };
-    const runs = [...leans.map((lean) => project(lean, 1)), project(leans[0], 0)];
-    const keep = new Set();
-    for (const run of runs.slice(0, -1)) keepers(run, tolerance, keep);
-    const order = [...keep].sort((a, b) => a - b);
-    const paths = runs.map((run) => {
-      const kept = order.map((i) => [Math.round(run[i][0] * 10) / 10, Math.round(run[i][1] * 10) / 10]);
-      let d = `M${n(kept[0][0])} ${n(kept[0][1])}l`;
-      for (let i = 1; i < kept.length; i++) {
-        const dx = n(kept[i][0] - kept[i - 1][0]);
-        const dy = n(kept[i][1] - kept[i - 1][1]);
-        d += `${i > 1 && !dx.startsWith("-") ? " " : ""}${dx}${dy.startsWith("-") ? "" : " "}${dy}`;
-      }
-      return `${d}V${bottom}H${n(kept[0][0])}`;
-    });
-    lines.push({
-      rest: paths[0],
-      moves: paths.slice(1, -1),
-      flat: paths[paths.length - 1],
-      light: Math.round(0.95 * (1 - 0.45 * smoothstep(0.7, 1, far)) * 100) / 100,
-      width: Math.round(weight * (1 - 0.3 * far) * 100) / 100,
-    });
+  let defs = "";
+  let back = "";
+  let front = "";
+  let css = "";
+  for (let j = 0; j < lines; j++) {
+    // The lowest row is the nearest, so flying forward meets the rows in order.
+    const at = (lines - 1 - j) * stride * columns;
+    const points = [];
+    for (let o = -half; o <= half; o++) {
+      const up = ((heights[at + mirrored(middle + o)] - low) / (high - low)) ** curve * peak;
+      points.push([o * per, ground - up]);
+    }
+    const kept = [...keepers(points, tolerance)].sort((a, b) => a - b).map((i) => points[i].map((v) => Math.round(v * 10) / 10));
+    let d = `M${-wide} ${n(kept[0][1])}H${n(kept[0][0])}l`;
+    for (let i = 1; i < kept.length; i++) {
+      const dx = n(kept[i][0] - kept[i - 1][0]);
+      const dy = n(kept[i][1] - kept[i - 1][1]);
+      d += `${i > 1 && !dx.startsWith("-") ? " " : ""}${dx}${dy.startsWith("-") ? "" : " "}${dy}`;
+    }
+    defs += `<path id="${id}${j}" class="${id}z" d="${d}H${wide}V${drop}H${-wide}"/>`;
+
+    // Every line is in the picture twice. A line that has started again is the
+    // farthest, and has to be painted first: until then the copy in front is
+    // shown, and after it the copy at the back.
+    const rest = `transform:scale(${n(scaleAt(j / lines) * 1000) / 1000});animation-delay:${n((-j / lines) * period)}s`;
+    if (j === 0) {
+      front += `<use href="#${id}0" class="${id}f" style="${rest}"/>`;
+      continue;
+    }
+    const turn = Math.round((1 - j / lines) * 1e4) / 100;
+    css +=
+      `@keyframes ${id}a${j}{0%,${turn}%{opacity:0}${turn + 0.01}%,100%{opacity:1}}` +
+      `@keyframes ${id}c${j}{0%,${turn}%{opacity:1}${turn + 0.01}%,100%{opacity:0}}`;
+    back += `<use href="#${id}${j}" class="${id}f" style="opacity:0;${rest},0s;animation-name:${id}g,${id}a${j}"/>`;
+    front += `<use href="#${id}${j}" class="${id}f" style="${rest},0s;animation-name:${id}g,${id}c${j}"/>`;
   }
-  return lines;
+
+  // The scale over one pass. Distance falls steadily, so the scale climbs slowly and then fast.
+  const stops = 40;
+  let pass = "";
+  for (let i = 0; i <= stops; i++) pass += `${n((i / stops) * 100)}%{transform:scale(${Math.round(scaleAt(i / stops) * 1000) / 1000})}`;
+  css +=
+    `@keyframes ${id}g{${pass}}` +
+    `.${id}f{animation:${id}g ${period}s linear infinite,${id}g ${period}s linear infinite}` +
+    `.${id}z{fill:#000;stroke:#fff;stroke-opacity:${light};stroke-width:${weight};stroke-linejoin:round;vector-effect:non-scaling-stroke;` +
+    `transform-origin:0 ${n(ground)}px;animation:${id}u ${riseFor}s cubic-bezier(.25,1,.5,1) ${riseAt}s both}` +
+    `@keyframes ${id}u{from{transform:scaleY(0)}}` +
+    `.${id}b{transform-origin:${n(w / 2)}px ${n(h / 2)}px;animation:${id}k ${bankFor}s cubic-bezier(.37,0,.63,1) infinite alternate}` +
+    `@keyframes ${id}k{from{transform:translateX(${n(-margin / 6)}px) rotate(-1.6deg)}to{transform:translateX(${n(margin / 6)}px) rotate(1.6deg)}}`;
+  const body = `<g class="${id}b"><g transform="translate(${n(w / 2)} ${n(-above)})">${back}${front}</g></g>`;
+  return { body, css, defs };
 }
