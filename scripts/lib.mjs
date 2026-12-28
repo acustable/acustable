@@ -176,6 +176,10 @@ export const LOGO_HOLES = [
 // Still noise, as on abfin.co: light specks for a dark sheet, dark specks for a light one.
 // A 128 px tile drawn at 64, so it is sharp on a retina screen. It is embedded in each
 // sheet, because an SVG shown as an image cannot load another file.
+// The grain tile is 128 pixels square. GitHub shows the 840-wide sheets at 846 CSS pixels, so on a
+// 2x screen this size puts one pixel of the tile on one pixel of the screen.
+const TILE = Math.round(((64 * 840) / 846) * 1000) / 1000;
+
 const GRAIN = Object.fromEntries(
   [["dark", "grain-light.png"], ["light", "grain-dark.png"]].map(([theme, file]) => [
     theme,
@@ -205,8 +209,9 @@ export function sheet({ w, h, theme, title, body, css = "", defs = "", spare = 0
     `<title>${esc(title)}</title>` +
     `<style>${base}${css}${still}</style>` +
     `<defs>${glyphs}${defs}` +
-    `<pattern id="gn" width="64" height="64" patternUnits="userSpaceOnUse">` +
-    `<image href="data:image/png;base64,${GRAIN[theme]}" width="64" height="64"/></pattern></defs>` +
+    `<pattern id="gn" width="${TILE}" height="${TILE}" patternUnits="userSpaceOnUse">` +
+    // Drawn without smoothing: GitHub shows the sheets a little off their own size, and smoothing blurs the grain.
+    `<image href="data:image/png;base64,${GRAIN[theme]}" width="${TILE}" height="${TILE}" style="image-rendering:pixelated"/></pattern></defs>` +
     surface(0, 0, w, h) +
     body +
     `<rect class="ln" x=".5" y=".5" width="${w - 1}" height="${h - 1}"/>` +
